@@ -1,0 +1,128 @@
+name: external-secrets
+title: External Secrets Operator
+icon: external-secrets
+type: infrastructure
+scalable: false
+
+helm:
+  name: external-secrets
+  source: oci://ghcr.io/external-secrets/charts/external-secrets
+  chart: oci://ghcr.io/external-secrets/charts/external-secrets
+  version: 2.15.0
+  valueMappings:
+    replicas: replicaCount
+    strategy: strategy
+  # The same chart renders only the namespaced CRDs here: no controllers, RBAC or service accounts. The
+  # cluster-wide ClusterSecretStore, ClusterExternalSecret, ClusterGenerator and ClusterPushSecret kinds are left
+  # out, so no app can read secrets through a store another namespace defines.
+  crdCharts:
+  - name: external-secrets-crds
+    source: oci://ghcr.io/external-secrets/charts/external-secrets
+    chart: oci://ghcr.io/external-secrets/charts/external-secrets
+    version: 2.15.0
+    values:
+    - name: installCRDs
+      value: true
+    - name: createOperator
+      value: false
+    - name: webhook.create
+      value: false
+    - name: certController.create
+      value: false
+    - name: serviceAccount.create
+      value: false
+    - name: rbac.create
+      value: false
+    - name: crds.createClusterExternalSecret
+      value: false
+    - name: crds.createClusterSecretStore
+      value: false
+    - name: crds.createClusterGenerator
+      value: false
+    - name: crds.createClusterPushSecret
+      value: false
+  values:
+  - name: installCRDs
+    value: false
+  # Keep these in step with the CRD chart: the cert controller patches every CRD the chart would create, and the
+  # controllers must not watch kinds whose CRDs are not installed.
+  - name: crds.createClusterExternalSecret
+    value: false
+  - name: crds.createClusterSecretStore
+    value: false
+  - name: crds.createClusterGenerator
+    value: false
+  - name: crds.createClusterPushSecret
+    value: false
+  - name: processClusterExternalSecret
+    value: false
+  - name: processClusterStore
+    value: false
+  - name: processClusterGenerator
+    value: false
+  - name: processClusterPushSecret
+    value: false
+  # Stores authenticate with credentials or a service account in their own namespace. The controller's own
+  # service account gets no cloud identity, so a store without credentials gets nothing from the controller.
+  - name: serviceAccount.annotations
+    value: {}
+
+workloads:
+- name: main
+  kind: deployment
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: '{{helm.release}}'
+      app.kubernetes.io/name: external-secrets
+  primary: true
+  helm:
+    labels: podLabels
+    annotations: podAnnotations
+  containers:
+  - name: external-secrets
+    resources:
+      request:
+        cpu: 10
+        memory: 64
+      limit:
+        memory: 512
+    helm:
+      resources: resources
+- name: webhook
+  kind: deployment
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: '{{helm.release}}'
+      app.kubernetes.io/name: external-secrets-webhook
+  helm:
+    labels: webhook.podLabels
+    annotations: webhook.podAnnotations
+  containers:
+  - name: webhook
+    resources:
+      request:
+        cpu: 10
+        memory: 48
+      limit:
+        memory: 256
+    helm:
+      resources: webhook.resources
+- name: cert-controller
+  kind: deployment
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: '{{helm.release}}'
+      app.kubernetes.io/name: external-secrets-cert-controller
+  helm:
+    labels: certController.podLabels
+    annotations: certController.podAnnotations
+  containers:
+  - name: cert-controller
+    resources:
+      request:
+        cpu: 10
+        memory: 64
+      limit:
+        memory: 256
+    helm:
+      resources: certController.resources
