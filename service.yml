@@ -8,7 +8,7 @@ helm:
   name: external-secrets
   source: oci://ghcr.io/external-secrets/charts/external-secrets
   chart: oci://ghcr.io/external-secrets/charts/external-secrets
-  version: 2.15.0
+  version: 3.0.0
   valueMappings:
     replicas: replicaCount
     strategy: strategy
